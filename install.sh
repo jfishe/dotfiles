@@ -79,7 +79,7 @@ hash gvim || sudo apt install vim-gtk3 # GUI Vim with python3
 # https://github.com/tools-life/taskwiki
 # PEP 668 /usr/share/doc/python3.11/README.venv EXTERNALLY-MANAGED
 # python3-full avoids conflict with miniforge3 vim-python environment.
-hash task || sudo apt install taskwarrior python3-tasklib tasksh python3-full python3-packaging
+hash task || sudo apt install taskwarrior python3-tasklib python3-six tasksh python3-full python3-packaging
 
 function install_taskopen () {
   hash pixi || return 1
