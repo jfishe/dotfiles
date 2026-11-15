@@ -5,10 +5,7 @@ default-cycle-ring = "default"
 
 [[rings]]
 name = "default"
-schemes = [
-  "tinted8-solarized8-dark",
-  "tinted8-solarized8-light",
-]
+schemes = ["tinted8-solarized8-dark", "tinted8-solarized8-light"]
 
 [[schemes.extras]]
 name = "tinted-colortemplate"
@@ -62,4 +59,14 @@ path = "https://github.com/tinted-theming/tinted-claude-code"
 themes-dir = "scripts"
 theme-file-extension = ".js"
 supported-systems = ["base16", "base24", "tinted8"]
-hook = "mkdir -p \"$HOME/.claude/themes\" && node \"$TINTY_THEME_FILE_PATH\" > \"$HOME/.claude/themes/tinty.json\""
+hook = """
+  # Never use single quotes in this hook: the global shell setting wraps it in them.
+  tmpfile=$(mktemp -p "${TMPDIR:-/tmp}" --suffix .json) &&
+  node "$TINTY_THEME_FILE_PATH" > "$tmpfile" &&
+  for d in "$HOME" ${USERPROFILE:+"$USERPROFILE"}
+  do
+    mkdir -p "$d/.claude/themes" &&
+    cp -f "$tmpfile" "$d/.claude/themes/tinty.json"
+  done
+  rm -f "$tmpfile"
+  """
