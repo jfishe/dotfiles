@@ -97,7 +97,6 @@ zstyle ':omz:plugins:eza' 'time-style' iso
 # Add wisely, as too many plugins slow down shell startup.
 plugins=(
   colored-man-pages
-  colorize
   direnv
   eza
   git
@@ -134,6 +133,19 @@ tinty() {
 }
 
 source $ZSH/oh-my-zsh.sh
+
+# so starts standout mode and se ends it.
+# less uses standout for its status/prompt line at the bottom of the screen
+# (e.g. Manual page ls(1) line 1 (press h for help...)).
+# It also uses standout for search-match highlighting, unless that has been set
+# elsewhere.
+# $'...' is zsh's ANSI-C quoting, so \e becomes a real ESC character.
+# \e[7m is SGR 7, which turns on reverse video (foreground and background
+# colours swap).
+# \e[27m is SGR 27, which turns off reverse video only. Any other attributes
+# stay as they are.
+less_termcap[so]=$'\e[7m'
+less_termcap[se]=$'\e[27m'
 
 # https://github.com/esc/conda-zsh-completion/blob/cf2046a58d3d0b8eeb18a2ef55cd0a4bac13d968/_conda#L34
 # To activate the completion cache for packages, add the following to your
