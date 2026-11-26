@@ -62,7 +62,8 @@ supported-systems = ["base16", "base24", "tinted8"]
 hook = """
   # Never use single quotes in this hook: the global shell setting wraps it in them.
   tmpfile=$(mktemp -p "${TMPDIR:-/tmp}" --suffix .json) &&
-  node "$TINTY_THEME_FILE_PATH" > "$tmpfile" &&
+  node "$TINTY_THEME_FILE_PATH" |
+    node "$HOME/.config/tinted-theming/tinty/claude-selection.mjs" > "$tmpfile" &&
   for d in "$HOME" ${USERPROFILE:+"$USERPROFILE"}
   do
     mkdir -p "$d/.claude/themes" &&
