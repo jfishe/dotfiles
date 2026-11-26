@@ -120,6 +120,46 @@ ln -s $USERPROFILE/ ~/userprofile
 - Fetch the current upstream template
   `curl https://pydevtools.com/configs/CLAUDE.md`
 
+## Linting
+
+[prek] runs the hooks in `.pre-commit-config.yaml` on every commit.
+
+```bash
+prek install            # once per clone
+prek run --all-files    # check everything
+```
+
+| Files                  | Tool                                                        |
+| ---------------------- | ----------------------------------------------------------- |
+| All files              | Builtin hooks: whitespace, EOF, YAML/TOML/JSON, keys, modes |
+| Shell scripts          | shellcheck                                                  |
+| Markdown               | rumdl (`.rumdl.toml`; `README.md` uses the `pandoc` flavor) |
+| `claude-selection.mjs` | biome (`biome.json` follows `.editorconfig`)                |
+| TOML                   | taplo (syntax only)                                         |
+| tinty `config.toml`    | Local check: no single quotes in tinty hooks                |
+
+The single-quote check exists because tinty runs each hook as
+`zsh -c '{}'`, so a `'` in a hook breaks it silently.
+
+Update the hooks, skipping releases younger than a week:
+
+```bash
+prek autoupdate --cooldown-days 7 --freeze
+```
+
+The cool down matches uv's `exclude-newer` (see below). Then set
+`@biomejs/biome@<version>` in `additional_dependencies` to the new
+biome rev by hand.
+
+Excluded: the submodules, the generated `claude/themes/tinty.json`, the
+Windows binaries in `local/bin`, and, from shellcheck only,
+`install1.sh` until its findings are fixed.
+
+The tinty item `tinted-claude-code` is pinned with `revision =` in
+`config/tinted-theming/tinty/config.toml`, because its hook runs the
+upstream scripts with `node`. Before bumping the pin, check that
+`scripts/*.js` only call `process.stdout.write`.
+
 ## Astral-uv, System Python 3 and Vim GTK-3
 
 ```bash
@@ -293,4 +333,5 @@ $XDG_CONFIG_HOME/taskopen/taskopenrc -> vimwiki/.taskopenrc
 [`dircolors-solarized`]: https://github.com/seebi/dircolors-solarized.git
 [`etc/fonts/local.conf`]: etc/fonts/local.conf
 [`wslu`]: https://wslutiliti.es/wslu/install.html
+[prek]: https://prek.j178.dev
 [python developer tooling handbook]: https://pydevtools.com/handbook/how-to/how-to-protect-against-python-supply-chain-attacks-with-uv/

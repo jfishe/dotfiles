@@ -1,5 +1,5 @@
 # Hooks for prek (https://prek.j178.dev): prek run --all-files
-# Update revs with: prek update --freeze --cooldown-days 7
+# Update revs with: prek autoupdate --cooldown-days 7 --freeze
 # Skip submodules, the generated Claude theme and the Windows binaries.
 exclude: |
   (?x)^(
