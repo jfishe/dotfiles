@@ -56,6 +56,9 @@ hook = "python3 -I ~/.local/share/tinted-theming/tinty/repos/tinted-taskwarrior/
 [[items]]
 name = "tinted-claude-code"
 path = "https://github.com/tinted-theming/tinted-claude-code"
+# The hook runs these scripts with node, so pin to a reviewed commit.
+# To bump: check that scripts/*.js only call process.stdout.write, then update.
+revision = "d63ab0364b036693750dab0f0c7a27f0057a1d32"
 themes-dir = "scripts"
 theme-file-extension = ".js"
 supported-systems = ["base16", "base24", "tinted8"]

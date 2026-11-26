@@ -1,0 +1,13 @@
+[MD013]
+# Code blocks hold copy-paste config lines that cannot be wrapped.
+code-blocks = false
+tables = false
+
+[per-file-flavor]
+# Pandoc attribute fences ({.bash caption=...}) carry the language.
+"README.md" = "pandoc"
+
+[per-file-ignores]
+"LICENSE.md" = ["MD041"]
+# Instructions for Claude; one rule per line reads better unwrapped.
+"claude/CLAUDE.md" = ["MD013"]

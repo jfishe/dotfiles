@@ -9,7 +9,7 @@
 # Export LONGPATH to match the base directory path, e.g., "/mnt/c/Users/UID/OneDrive/Documents/".
 
 if [ $# -lt 1 ]; then
-  echo "Usage: $0 <srcpath> <dstpath>"
+  echo "Usage: $0 <srcpath> [<dstpath>]"
   exit 1
 fi
 
@@ -32,13 +32,17 @@ if [ $# -eq 1 ]; then
 else
   DSTFILE="$2"
 
-  ids=$(task "${SEARCH}" _unique uuid uuids)
+  ids=()
+  while IFS= read -r id; do
+    [[ -n "${id// }" ]] && ids+=("$id")
+  done < <(task "${SEARCH}" _unique uuid uuids)
 
-  if [[ -z "${ids// }" ]]; then
+  if (( ${#ids[@]} == 0 )); then
     exit 0
   fi
-  # rcoveride='rc.confirmation:0 rc.recurrence.confirmation:no rc.bulk:0'
-  rcoveride='rc.recurrence.confirmation:no rc.bulk:0'
+  # rcoverride=(rc.confirmation:0 rc.recurrence.confirmation:no rc.bulk:0)
+  rcoverride=(rc.recurrence.confirmation:no rc.bulk:0)
 
-  task $rcoveride $ids denotate -- "${SRCFILE}" && task $rcoveride $ids annotate -- "${DSTFILE}"
+  task "${rcoverride[@]}" "${ids[@]}" denotate -- "${SRCFILE}" &&
+    task "${rcoverride[@]}" "${ids[@]}" annotate -- "${DSTFILE}"
 fi

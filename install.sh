@@ -2,7 +2,7 @@
 
 # Color xtrace
 oldPS4="$PS4"
-export PS4="$'+\e[33m $BASH_SOURCE:${BASH_LINENO[0]} \e[0m+  '"
+PS4=$'+\e[33m ${BASH_SOURCE[0]}:${LINENO} \e[0m+ '
 
 TMP="$(mktemp -d)"
 
@@ -15,6 +15,7 @@ set -o errexit
 set -o pipefail
 
 # keep track of the last executed command
+last_command='' current_command=''
 trap 'last_command=$current_command; current_command=$BASH_COMMAND' DEBUG
 # echo an error message before exiting
 trap \
@@ -28,9 +29,9 @@ trap \
   SIGINT SIGTERM ERR EXIT
 
 # Confirm that WSLENV is set correctly.
-declare wslenv='WT_SESSION:USERPROFILE/p:APPDATA/p:LOCALAPPDATA/p:TMP/p:WT_PROFILE_ID'
-if [[ "$WSLENV"  != "$wslenv" ]]; then
-  errmsg="WSLENV not set correctly: Set WSLENV = $wslenv in Windows environment variables."
+declare expected_wslenv='WT_SESSION:USERPROFILE/p:APPDATA/p:LOCALAPPDATA/p:TMP/p:WT_PROFILE_ID'
+if [[ "$WSLENV"  != "$expected_wslenv" ]]; then
+  errmsg="WSLENV not set correctly: Set WSLENV = $expected_wslenv in Windows environment variables."
   echo -e "\033[0;31m$errmsg" 1>&2
   exit 126
 fi
@@ -278,6 +279,7 @@ if command_exists pixi; then
   hash bibtex-cite || go install github.com/msprev/fzf-bibtex/cmd/bibtex-cite
 else
   curl -fsSL https://pixi.sh/install.sh | bash
+  # shellcheck source=/dev/null
   source "$HOME/.profile"
   errmsg='Pixi not found; installing. Re-run install.sh for globals.'
   echo -e "\033[0;31m$errmsg" 1>&2

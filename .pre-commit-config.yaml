@@ -1,0 +1,68 @@
+# Hooks for prek (https://prek.j178.dev): prek run --all-files
+# Update revs with: prek update --freeze --cooldown-days 7
+# Skip submodules, the generated Claude theme and the Windows binaries.
+exclude: |
+  (?x)^(
+    config/vim/|
+    oh-my-zsh/custom/plugins/zsh-syntax-highlighting/|
+    claude/themes/tinty\.json$|
+    local/bin/(chrome|msedge)$
+  )
+
+repos:
+  - repo: builtin
+    hooks:
+      - id: trailing-whitespace
+        exclude: \.md$
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-symlinks
+      - id: detect-private-key
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: a6564f5d57444e123433a5c9af733e3975c77229 # frozen: v0.11.0.1-1
+    hooks:
+      - id: shellcheck
+        # TODO: install1.sh predates the hook and has open findings (SC2199,
+        # SC2206, ...); fix and drop the exclude once it is retested.
+        exclude: ^install1\.sh$
+
+  - repo: https://github.com/rvben/rumdl-pre-commit
+    rev: 539ea2e1c5a0eb8adeb5fe0b1e2eb66fa5827042 # frozen: v0.3.5
+    hooks:
+      - id: rumdl-check
+        args: [--fix]
+
+  - repo: https://github.com/biomejs/pre-commit
+    rev: 32d5a0d7e11fdd020784e4cd64ed53d3cfe81e72 # frozen: v2.6.8
+    hooks:
+      - id: biome-check
+        additional_dependencies: ["@biomejs/biome@2.6.8"]
+
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: ade0f95ddcf661c697d4670d2cfcbe95d0048a0a # frozen: v0.9.3
+    hooks:
+      - id: taplo-format
+      - id: taplo-lint
+        # The schema catalog fetch fails; syntax lint only.
+        args: [--no-schema]
+
+  - repo: local
+    hooks:
+      # tinty runs hooks with shell = "zsh -c '{}'", so a single quote in a
+      # hook breaks it silently.
+      - id: tinty-hook-no-single-quotes
+        name: tinty hooks contain no single quotes
+        language: pygrep
+        args: [--multiline]
+        entry: '(?s:hook\s*=\s*"""(?:(?!""").)*?'')|hook\s*=\s*"[^"\n]*'''
+        files: ^config/tinted-theming/tinty/config\.toml$
