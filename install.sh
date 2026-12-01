@@ -20,7 +20,7 @@ trap 'last_command=$current_command; current_command=$BASH_COMMAND' DEBUG
 # echo an error message before exiting
 trap \
   '{ echo "\"${last_command}\" command failed with exit code $?." ;
-  /usr/bin/rm -r "${TMP}" ;
+  /usr/bin/rm -rf "${TMP}" ;
   # Reset environment
   set +x +e +o pipefail ;
   PS4="$oldPS4"
@@ -29,7 +29,7 @@ trap \
   SIGINT SIGTERM ERR EXIT
 
 # Confirm that WSLENV is set correctly.
-declare expected_wslenv='WT_SESSION:USERPROFILE/p:APPDATA/p:LOCALAPPDATA/p:TMP/p:WT_PROFILE_ID'
+declare expected_wslenv='WT_SESSION:USERPROFILE/p:APPDATA/p:LOCALAPPDATA/p:WT_PROFILE_ID'
 if [[ "$WSLENV"  != "$expected_wslenv" ]]; then
   errmsg="WSLENV not set correctly: Set WSLENV = $expected_wslenv in Windows environment variables."
   echo -e "\033[0;31m$errmsg" 1>&2
@@ -86,7 +86,7 @@ function install_taskopen () {
   hash pixi || return 1
   pushd "$TMP"
   git clone https://github.com/jschlatow/taskopen.git
-  pixi global install nim
+  pixi global install nim pandoc
   sudo apt install xdg-utils
   cd taskopen
   if [ -z "${XDG_DATA_HOME}" ]; then
@@ -105,7 +105,7 @@ function install_taskopen () {
 hash taskopen || install_taskopen
 
 # https://wslutiliti.es/wslu/install.html
-hash wslview || sudo apt install wslu
+# hash wslview || sudo apt install wslu
 
 # Try Ubuntu first and then Debian
 # https://wiki.debian.org/Latex
@@ -158,7 +158,7 @@ pushd "$HOME/.dotfiles"
 # env RCRC="$HOME/.dotfiles/rcrc" rcup -v # to copy/link dotfiles as specified in rcrc
 
 git pull
-git submodule update --init --recursive
+git submodule update --init --recursive --remote
 popd
 
 # Setup symlink to $USERPROFILE for a new hostname.
@@ -170,10 +170,31 @@ if [[ ! -d "$HOME/.dotfiles/$hostrcrc" ]]; then
   rcdn
   pushd "$HOME/.dotfiles"
   cp -r host-DEFAULT "$hostrcrc"
-  cp bashrc zshrc "$hostrcrc"
+  # cp bashrc zshrc "$hostrcrc"
   cd "$hostrcrc"
   rm userprofile
   ln -s "$USERPROFILE" userprofile
+
+  if command_exists powershell.exe; then
+    winpath=$(
+      powershell.exe -NoProfile -NonInteractive -Command \
+        '[Environment]::GetFolderPath([Environment+SpecialFolder]::MyDocuments)' |
+        tr -d '\r'
+      )
+
+      relpath=$(realpath --relative-to=userprofile "$(wslpath -u "$winpath")")
+      mydocs=(
+        "vimwiki"
+        "vimwiki_home"
+        "vimwiki_html"
+        "zk"
+      )
+      for i in ${mydocs[@]}; do
+        rm "$i"
+        ln -s "userprofile/${relpath}/${i}" "$i"
+      done
+  fi
+
   echo '*' > .gitignore
   popd
 fi
@@ -274,9 +295,9 @@ if command_exists pixi; then
   hash shfmt || go install mvdan.cc/sh/v3/cmd/shfmt@latest
 
   # Used by vim-zettel and Vimwiki.
-  hash bibtex-ls || go install github.com/msprev/fzf-bibtex/cmd/bibtex-ls
-  hash bibtex-markdown || go install github.com/msprev/fzf-bibtex/cmd/bibtex-markdown
-  hash bibtex-cite || go install github.com/msprev/fzf-bibtex/cmd/bibtex-cite
+  hash bibtex-ls || go install github.com/msprev/fzf-bibtex/cmd/bibtex-ls@latest
+  hash bibtex-markdown || go install github.com/msprev/fzf-bibtex/cmd/bibtex-markdown@latest
+  hash bibtex-cite || go install github.com/msprev/fzf-bibtex/cmd/bibtex-cite@latest
 else
   curl -fsSL https://pixi.sh/install.sh | bash
   # shellcheck source=/dev/null
@@ -288,7 +309,7 @@ fi
 # Astral/uv
 pushd "$HOME/.vim"
 if [[ ! -d .venv ]]; then
-  uv venv --system-site-packages
-  uv sync
+  uv venv --system-site-packages --python-preference=system
+  uv sync --upgrade
 fi
 popd
