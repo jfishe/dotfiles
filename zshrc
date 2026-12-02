@@ -11,7 +11,7 @@ do
     fi
   fi
 done
-for new_path in "$HOME/go/bin"
+for new_path in "$HOME/go/bin" "$HOME/.cargo/bin"
 do
   if [[ ":$PATH:" != *":$new_path:"* ]]; then
     if [[ -d "$new_path" ]] ; then

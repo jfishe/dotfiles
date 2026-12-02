@@ -27,7 +27,7 @@ for new_path in "$HOME/.local/bin" "$HOME/bin" "$USERPROFILE/bin" "$HOME/.pixi/b
     ;;
   esac
 done
-for new_path in "$HOME/go/bin"; do
+for new_path in "$HOME/go/bin" "$HOME/.cargo/bin"; do
   case ":$PATH:" in
   *":$new_path:"*) : ;;
   *)
@@ -37,10 +37,6 @@ for new_path in "$HOME/go/bin"; do
     ;;
   esac
 done
-
-if [ -f "$HOME/.cargo/env" ]; then
-  . "$HOME/.cargo/env"
-fi
 
 # Node.js and Astral-uv behind GlobalProtect proxy
 # export SSL_CERT_DIR=/etc/ssl/certs
