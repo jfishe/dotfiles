@@ -313,3 +313,13 @@ if [[ ! -d .venv ]]; then
   uv sync --upgrade
 fi
 popd
+
+# Tinted Theming https://github.com/tinted-theming/tinty
+if command_exists cargo; then
+  sudo apt install cargo
+  cargo install tinty
+  errmsg='Rust and cargo not installed. Re-run install.sh for globals.'
+  echo -e "\033[0;31m$errmsg" 1>&2
+  exit 1
+fi
+tinty sync
