@@ -1,39 +1,72 @@
 #!/usr/bin/env bash
+#
+# Usage: ./install.sh          # progress headers only
+#        DEBUG=1 ./install.sh  # also trace every command (xtrace)
 
-# Color xtrace
-oldPS4="$PS4"
-PS4=$'+\e[33m ${BASH_SOURCE[0]}:${LINENO} \e[0m+ '
-
-TMP="$(mktemp -d)"
-
-# Print commands and their arguments as they are executed.
-set -o xtrace
 # Exit immediately if a command exits with a non-zero status.
 set -o errexit
 # The return value of a pipeline is the status of the last command to exit with
 # a non-zero status, or zero if no command exited with a non-zero status
 set -o pipefail
 
-# keep track of the last executed command
-last_command='' current_command=''
-trap 'last_command=$current_command; current_command=$BASH_COMMAND' DEBUG
-# echo an error message before exiting
-trap \
-  '{ echo "\"${last_command}\" command failed with exit code $?." ;
-  /usr/bin/rm -rf "${TMP}" ;
-  # Reset environment
-  set +x +e +o pipefail ;
-  PS4="$oldPS4"
-  unset oldPS4 TMP
-  }' \
-  SIGINT SIGTERM ERR EXIT
+# Colored xtrace when DEBUG is set.
+if [[ -n "${DEBUG:-}" ]]; then
+  PS4=$'+\e[33m ${BASH_SOURCE[0]}:${LINENO} \e[0m+ '
+  set -o xtrace
+fi
+
+# Message helpers. Colors only when stderr is a terminal.
+if [[ -t 2 ]]; then
+  c_red=$'\e[31m' c_yellow=$'\e[33m' c_bold=$'\e[1m' c_reset=$'\e[0m'
+else
+  c_red='' c_yellow='' c_bold='' c_reset=''
+fi
+STEP=0
+STEPS=14
+step() {
+  STEP=$((STEP + 1))
+  printf '%s==> [%d/%d] %s%s\n' "$c_bold" "$STEP" "$STEPS" "$*" "$c_reset"
+}
+info() { printf '    %b\n' "$*" >&2; }
+warn() { printf '%s!   %b%s\n' "$c_yellow" "$*" "$c_reset" >&2; }
+die() {
+  local code=$1
+  shift
+  printf '%s✗   %b%s\n' "$c_red" "$*" "$c_reset" >&2
+  exit "$code"
+}
+
+TMP="$(mktemp -d)"
+
+on_error() {
+  printf '%s✗   %s:%s: %s failed (exit %s)%s\n' \
+    "$c_red" "${BASH_SOURCE[0]}" "$2" "'$3'" "$1" "$c_reset" >&2
+}
+cleanup() { /usr/bin/rm -rf "${TMP}"; }
+trap 'on_error $? $LINENO "$BASH_COMMAND"' ERR
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# Run rcm commands with the repository rcrc. Without it (e.g. on a clean
+# install where ~/.rcrc is not linked yet) rcm ignores EXCLUDES/SYMLINK_DIRS,
+# descends into the vim/ submodules and chokes on file names containing regex
+# characters ("grep: Unmatched [", "sed: ... Invalid range end").
+rc() { env RCRC="$HOME/.dotfiles/rcrc" "$@"; }
+
+# uv, pixi, go and cargo install into these directories. Add them to PATH now:
+# ~/.profile and ~/.zshrc only add the ones that existed when the shell
+# started, so on a clean install tools would not be found right after install.
+export PATH="$HOME/.local/bin:$HOME/.pixi/bin:$PATH:$HOME/go/bin:$HOME/.cargo/bin"
+# profile and zshrc already set PATH: stop the uv and pixi installers from
+# appending to the shell rc files, which are symlinks into ~/.dotfiles.
+export UV_NO_MODIFY_PATH=1 PIXI_NO_PATH_UPDATE=1
+
+step "Checking WSL environment"
 
 # Confirm that WSLENV is set correctly.
-declare expected_wslenv='WT_SESSION:USERPROFILE/p:APPDATA/p:LOCALAPPDATA/p:WT_PROFILE_ID'
-if [[ "$WSLENV"  != "$expected_wslenv" ]]; then
-  errmsg="WSLENV not set correctly: Set WSLENV = $expected_wslenv in Windows environment variables."
-  echo -e "\033[0;31m$errmsg" 1>&2
-  exit 126
+declare expected_wslenv='WT_SESSION:WT_PROFILE_ID:USERPROFILE/p:APPDATA/p:LOCALAPPDATA/p'
+if [[ "$WSLENV" != "$expected_wslenv" ]]; then
+  die 126 "WSLENV not set correctly: Set WSLENV = $expected_wslenv in Windows environment variables."
 fi
 
 # Configuration support for the following WSL Distros and SSH ports.
@@ -41,11 +74,10 @@ fi
 declare -A wsl_distro_port=( ['Ubuntu']=2200 ['WLinux']=2201 ['Ubuntu-24.04']=2202 )
 
 if [[ ! ${wsl_distro_port[$WSL_DISTRO_NAME]+_} ]] ; then
-  errmsg="$WSL_DISTRO_NAME does not have a port assigned.\n Edit install.sh"
-  echo -e "\033[0;31m$errmsg" 1>&2
-  exit 126
+  die 126 "$WSL_DISTRO_NAME does not have a port assigned.\n    Edit install.sh"
 fi
 
+step "Installing apt packages"
 sudo apt update         # Update package database
 
 function command_exists() {
@@ -82,8 +114,12 @@ hash gvim || sudo apt install vim-gtk3 # GUI Vim with python3
 # python3-full avoids conflict with miniforge3 vim-python environment.
 hash task || sudo apt install taskwarrior python3-tasklib python3-six tasksh python3-full python3-packaging
 
+step "Installing uv and pixi"
+# Astral uv installation
+command_exists uv || curl -LsSf https://astral.sh/uv/install.sh | sh
+command_exists pixi || curl -fsSL https://pixi.sh/install.sh | bash
+
 function install_taskopen () {
-  hash pixi || return 1
   pushd "$TMP"
   git clone https://github.com/jschlatow/taskopen.git
   pixi global install nim pandoc
@@ -102,6 +138,7 @@ function install_taskopen () {
   popd
 }
 
+step "Installing taskopen"
 hash taskopen || install_taskopen
 
 # https://wslutiliti.es/wslu/install.html
@@ -130,25 +167,29 @@ hash tex || sudo apt install texlive-latex-extra \
 hash fdfind || sudo apt install fd-find
 hash batcat || sudo apt install bat
 
+step "Checking ssh-agent relay"
 # Used to access Windows OpenSSH's ssh-agent.
 hash socat || sudo apt install socat
 
 # Check instllation of npiperelay to use Windows OpenSSH's ssh-agent.
-if ! hash npiperelay.exe; then
-  errmsg='Install npiperelay.exe in Windows. E.g., winget install jstarks.npiperelay.\nThen Re-run install.sh'
-  echo -e "\033[0;31m$errmsg" 1>&2
+if ! hash npiperelay.exe 2>/dev/null; then
+  warn 'Install npiperelay.exe in Windows. E.g., winget install jstarks.npiperelay.\n    Then re-run install.sh'
 fi
 
 # Avoid broken symlinks for removed files when running git pull on ~/.dotfiles.
-[[ -e "$HOME/.rcrc" ]] && rcdn # Remove dotfiles managed by rcm
+if [[ -e "$HOME/.rcrc" ]]; then
+  info "Removing rcm-managed dotfile links (rcdn)"
+  rc rcdn
+fi
 
-# Install zsh and oh-my-zsh
+step "Installing zsh and oh-my-zsh"
 hash zsh || sudo apt install zsh
 # ~/.oh-my-zsh should not exist. Run rcdn if needed.
-if [[ ! -d "$ZSH" ]]; then
+if [[ ! -d "${ZSH:-$HOME/.oh-my-zsh}" ]]; then
   sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" --unattended
 fi
 
+step "Updating ~/.dotfiles and submodules"
 # Setup .dotfiles and run rcup to link configuration files.
 [[ -d "$HOME/.dotfiles/" ]] || git clone https://github.com/jfishe/dotfiles.git \
   "$HOME/.dotfiles"
@@ -165,9 +206,10 @@ popd
 # Most symlinks point to $USERPROFILE but some point to userprofile/Documents,
 # which may break when Documents is not located on the Windows C:\ drive. Rcm
 # ignores broken symlinks.
+step "Configuring host directory"
 hostrcrc="host-$(hostname)"
 if [[ ! -d "$HOME/.dotfiles/$hostrcrc" ]]; then
-  rcdn
+  info "Creating $hostrcrc from host-DEFAULT"
   pushd "$HOME/.dotfiles"
   cp -r host-DEFAULT "$hostrcrc"
   # cp bashrc zshrc "$hostrcrc"
@@ -189,7 +231,7 @@ if [[ ! -d "$HOME/.dotfiles/$hostrcrc" ]]; then
         "vimwiki_html"
         "zk"
       )
-      for i in ${mydocs[@]}; do
+      for i in "${mydocs[@]}"; do
         rm "$i"
         ln -s "userprofile/${relpath}/${i}" "$i"
       done
@@ -197,14 +239,18 @@ if [[ ! -d "$HOME/.dotfiles/$hostrcrc" ]]; then
 
   echo '*' > .gitignore
   popd
+else
+  info "$hostrcrc exists"
 fi
 
-env RCRC="$HOME/.dotfiles/rcrc" rcup -v # to copy/link dotfiles as specified in rcrc
-env RCRC="$HOME/.dotfiles/rcrc" rcup -v # to link dotfiles symlinked to dotfiles
+step "Linking dotfiles (rcup)"
+rc rcup -v # to copy/link dotfiles as specified in rcrc
+rc rcup -v # to link dotfiles symlinked to dotfiles
 
+step "Configuring git credential helper"
 # Git for Windows may be installed globally or locally.
 # Set credential.helper accordingly.
-cred_helper="$(git config --global credential.helper)"
+cred_helper="$(git config --global credential.helper || true)"
 if [[ ! -f "$cred_helper" ]]; then
   cred_helper="$LOCALAPPDATA/Programs/Git/ucrt64/bin/git-credential-manager.exe"
   if [[ -f "$cred_helper" ]]; then
@@ -254,9 +300,7 @@ fi
 # Update font cache
 # fc-cache -vf "$HOME/.local/share/fonts"
 
-# Astral uv installation
-hash uv || curl -LsSf https://astral.sh/uv/install.sh | sh
-
+step "Installing uv tools"
 # uv tool install 'ini2toml[full]'
 # uv tool install 'pyscaffold[all]' --with pyscaffoldext-pre-commit-ruff
 # uv tool install dvc
@@ -269,43 +313,37 @@ uv tool install ruff
 uv tool install tox --with tox-uv # use uv to install
 uv tool install vimwiki-cli
 
+step "Installing pixi global packages"
 # pixi global installation
-if command_exists pixi; then
-  # To work behind a proxy/firewall:
-  #   pixi global install --tls-root-certs=native
-  pixi_packages=(
-    "direnv"
-    "eza"
-    "fzf"
-    "git-delta"
-    "nodejs"
-    "pandoc"
-    "ripgrep"
-    "starship"
-    "universal-ctags"
-  )
-  pixi global install "${pixi_packages[@]}"
-  unset pixi_packages
+# To work behind a proxy/firewall:
+#   pixi global install --tls-root-certs=native
+pixi_packages=(
+  "direnv"
+  "eza"
+  "fzf"
+  "git-delta"
+  "nodejs"
+  "pandoc"
+  "ripgrep"
+  "starship"
+  "universal-ctags"
+)
+pixi global install "${pixi_packages[@]}"
+unset pixi_packages
 
-  # https://github.com/checkmake/checkmake requires a C compiler.
-  pixi global install go --with gcc_linux-64 --with gxx_linux-64 \
-    --with sysroot_linux-64
+# https://github.com/checkmake/checkmake requires a C compiler.
+pixi global install go --with gcc_linux-64 --with gxx_linux-64 \
+  --with sysroot_linux-64
 
-  # Used by ALE fixer for bash
-  hash shfmt || go install mvdan.cc/sh/v3/cmd/shfmt@latest
+# Used by ALE fixer for bash
+command_exists shfmt || go install mvdan.cc/sh/v3/cmd/shfmt@latest
 
-  # Used by vim-zettel and Vimwiki.
-  hash bibtex-ls || go install github.com/msprev/fzf-bibtex/cmd/bibtex-ls@latest
-  hash bibtex-markdown || go install github.com/msprev/fzf-bibtex/cmd/bibtex-markdown@latest
-  hash bibtex-cite || go install github.com/msprev/fzf-bibtex/cmd/bibtex-cite@latest
-else
-  curl -fsSL https://pixi.sh/install.sh | bash
-  # shellcheck source=/dev/null
-  source "$HOME/.profile"
-  errmsg='Pixi not found; installing. Re-run install.sh for globals.'
-  echo -e "\033[0;31m$errmsg" 1>&2
-fi
+# Used by vim-zettel and Vimwiki.
+command_exists bibtex-ls || go install github.com/msprev/fzf-bibtex/cmd/bibtex-ls@latest
+command_exists bibtex-markdown || go install github.com/msprev/fzf-bibtex/cmd/bibtex-markdown@latest
+command_exists bibtex-cite || go install github.com/msprev/fzf-bibtex/cmd/bibtex-cite@latest
 
+step "Creating Vim Python environment"
 # Astral/uv
 pushd "$HOME/.vim"
 if [[ ! -d .venv ]]; then
@@ -315,11 +353,11 @@ fi
 popd
 
 # Tinted Theming https://github.com/tinted-theming/tinty
-if command_exists cargo; then
-  sudo apt install cargo
+step "Installing and syncing tinty"
+if ! command_exists tinty; then
+  command_exists cargo || sudo apt install -y cargo
   cargo install tinty
-  errmsg='Rust and cargo not installed. Re-run install.sh for globals.'
-  echo -e "\033[0;31m$errmsg" 1>&2
-  exit 1
 fi
 tinty sync
+
+printf '%s==> Done.%s\n' "$c_bold" "$c_reset"
