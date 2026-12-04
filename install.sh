@@ -1,65 +1,22 @@
 #!/usr/bin/env bash
 #
-# Usage: ./install.sh          # progress headers only
-#        DEBUG=1 ./install.sh  # also trace every command (xtrace)
+# Usage: ./install.sh                  # progress headers only
+#        DEBUG=1 ./install.sh          # also trace every command (xtrace)
+#        COOLDOWN_DAYS=0 ./install.sh  # newest releases, no 7-day cooldown
+#
+# Run ./update.sh afterwards to keep everything current.
 
-# Exit immediately if a command exits with a non-zero status.
-set -o errexit
-# The return value of a pipeline is the status of the last command to exit with
-# a non-zero status, or zero if no command exited with a non-zero status
-set -o pipefail
-
-# Colored xtrace when DEBUG is set.
-if [[ -n "${DEBUG:-}" ]]; then
-  PS4=$'+\e[33m ${BASH_SOURCE[0]}:${LINENO} \e[0m+ '
-  set -o xtrace
-fi
-
-# Message helpers. Colors only when stderr is a terminal.
-if [[ -t 2 ]]; then
-  c_red=$'\e[31m' c_yellow=$'\e[33m' c_bold=$'\e[1m' c_reset=$'\e[0m'
-else
-  c_red='' c_yellow='' c_bold='' c_reset=''
-fi
-STEP=0
 STEPS=14
-step() {
-  STEP=$((STEP + 1))
-  printf '%s==> [%d/%d] %s%s\n' "$c_bold" "$STEP" "$STEPS" "$*" "$c_reset"
-}
-info() { printf '    %b\n' "$*" >&2; }
-warn() { printf '%s!   %b%s\n' "$c_yellow" "$*" "$c_reset" >&2; }
-die() {
-  local code=$1
-  shift
-  printf '%s✗   %b%s\n' "$c_red" "$*" "$c_reset" >&2
-  exit "$code"
-}
-
-TMP="$(mktemp -d)"
-
-on_error() {
-  printf '%s✗   %s:%s: %s failed (exit %s)%s\n' \
-    "$c_red" "${BASH_SOURCE[0]}" "$2" "'$3'" "$1" "$c_reset" >&2
-}
-cleanup() { /usr/bin/rm -rf "${TMP}"; }
-trap 'on_error $? $LINENO "$BASH_COMMAND"' ERR
-trap cleanup EXIT
-trap 'exit 130' INT TERM
-
-# Run rcm commands with the repository rcrc. Without it (e.g. on a clean
-# install where ~/.rcrc is not linked yet) rcm ignores EXCLUDES/SYMLINK_DIRS,
-# descends into the vim/ submodules and chokes on file names containing regex
-# characters ("grep: Unmatched [", "sed: ... Invalid range end").
-rc() { env RCRC="$HOME/.dotfiles/rcrc" "$@"; }
-
-# uv, pixi, go and cargo install into these directories. Add them to PATH now:
-# ~/.profile and ~/.zshrc only add the ones that existed when the shell
-# started, so on a clean install tools would not be found right after install.
-export PATH="$HOME/.local/bin:$HOME/.pixi/bin:$PATH:$HOME/go/bin:$HOME/.cargo/bin"
-# profile and zshrc already set PATH: stop the uv and pixi installers from
-# appending to the shell rc files, which are symlinks into ~/.dotfiles.
-export UV_NO_MODIFY_PATH=1 PIXI_NO_PATH_UPDATE=1
+lib="$(dirname "${BASH_SOURCE[0]}")/install-lib.sh"
+if [[ ! -f "$lib" ]]; then
+  # Run outside the repository (e.g. downloaded alone): fetch it first.
+  [[ -d "$HOME/.dotfiles/" ]] || git clone https://github.com/jfishe/dotfiles.git \
+    "$HOME/.dotfiles"
+  lib="$HOME/.dotfiles/install-lib.sh"
+fi
+# shellcheck source=install-lib.sh
+source "$lib"
+unset lib
 
 step "Checking WSL environment"
 
@@ -79,11 +36,6 @@ fi
 
 step "Installing apt packages"
 sudo apt update         # Update package database
-
-function command_exists() {
-    # 'command -v' returns 0 if found, non-zero otherwise
-    command -v "$1" >/dev/null 2>&1
-}
 
 hash git || sudo apt install git
 hash git-lfs || sudo apt install git-lfs
@@ -115,31 +67,13 @@ hash gvim || sudo apt install vim-gtk3 # GUI Vim with python3
 hash task || sudo apt install taskwarrior python3-tasklib python3-six tasksh python3-full python3-packaging
 
 step "Installing uv and pixi"
-# Astral uv installation
 command_exists uv || curl -LsSf https://astral.sh/uv/install.sh | sh
 command_exists pixi || curl -fsSL https://pixi.sh/install.sh | bash
-
-function install_taskopen () {
-  pushd "$TMP"
-  git clone https://github.com/jschlatow/taskopen.git
-  pixi global install nim pandoc
-  sudo apt install xdg-utils
-  cd taskopen
-  if [ -z "${XDG_DATA_HOME}" ]; then
-    export XDG_DATA_HOME="${HOME}/.local/share"
-  fi
-  mkdir -p "${XDG_DATA_HOME}"
-  if [ -z "${XDG_CONFIG_HOME}" ]; then
-    export XDG_CONFIG_HOME="${HOME}/.config"
-  fi
-  mkdir -p "${XDG_CONFIG_HOME}"
-  make OPEN='xdg-open-cli' PREFIX="$XDG_DATA_HOME/taskopen/scripts:/usr/local" all manpages
-  sudo make install
-  popd
-}
+# Cooldown for every pixi global environment (stored in its manifest).
+pixi_cooldown
 
 step "Installing taskopen"
-hash taskopen || install_taskopen
+hash taskopen || install_taskopen "$(cooldown_tag https://github.com/jschlatow/taskopen.git)"
 
 # https://wslutiliti.es/wslu/install.html
 # hash wslview || sudo apt install wslu
@@ -164,7 +98,6 @@ hash tex || sudo apt install texlive-latex-extra \
 # https://github.com/dandavison/delta
 # https://github.com/BurntSushi/ripgrep
 # https://ctags.io/
-hash fdfind || sudo apt install fd-find
 hash batcat || sudo apt install bat
 
 step "Checking ssh-agent relay"
@@ -199,8 +132,9 @@ pushd "$HOME/.dotfiles"
 # env RCRC="$HOME/.dotfiles/rcrc" rcup -v # to copy/link dotfiles as specified in rcrc
 
 git pull
-git submodule update --init --recursive --remote
 popd
+# Newest commits past the cooldown, not the tips (--remote).
+update_submodules "$HOME/.dotfiles"
 
 # Setup symlink to $USERPROFILE for a new hostname.
 # Most symlinks point to $USERPROFILE but some point to userprofile/Documents,
@@ -320,8 +254,10 @@ step "Installing pixi global packages"
 pixi_packages=(
   "direnv"
   "eza"
+  "fd-find"
   "fzf"
   "git-delta"
+  "go-shfmt"
   "nodejs"
   "pandoc"
   "ripgrep"
@@ -335,13 +271,8 @@ unset pixi_packages
 pixi global install go --with gcc_linux-64 --with gxx_linux-64 \
   --with sysroot_linux-64
 
-# Used by ALE fixer for bash
-command_exists shfmt || go install mvdan.cc/sh/v3/cmd/shfmt@latest
-
 # Used by vim-zettel and Vimwiki.
-command_exists bibtex-ls || go install github.com/msprev/fzf-bibtex/cmd/bibtex-ls@latest
-command_exists bibtex-markdown || go install github.com/msprev/fzf-bibtex/cmd/bibtex-markdown@latest
-command_exists bibtex-cite || go install github.com/msprev/fzf-bibtex/cmd/bibtex-cite@latest
+install_fzf_bibtex
 
 step "Creating Vim Python environment"
 # Astral/uv
@@ -354,10 +285,12 @@ popd
 
 # Tinted Theming https://github.com/tinted-theming/tinty
 step "Installing and syncing tinty"
-if ! command_exists tinty; then
-  command_exists cargo || sudo apt install -y cargo
-  cargo install tinty
+# The Rust toolchain comes from rustup, not apt's cargo.
+if ! command_exists rustup; then
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+    sh -s -- -y --no-modify-path
 fi
+command_exists tinty || install_tinty
 tinty sync
 
 printf '%s==> Done.%s\n' "$c_bold" "$c_reset"

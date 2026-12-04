@@ -32,9 +32,6 @@ repos:
     rev: a6564f5d57444e123433a5c9af733e3975c77229 # frozen: v0.11.0.1-1
     hooks:
       - id: shellcheck
-        # TODO: install1.sh predates the hook and has open findings (SC2199,
-        # SC2206, ...); fix and drop the exclude once it is retested.
-        exclude: ^install1\.sh$
 
   - repo: https://github.com/rvben/rumdl-pre-commit
     rev: 539ea2e1c5a0eb8adeb5fe0b1e2eb66fa5827042 # frozen: v0.3.5

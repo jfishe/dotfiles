@@ -1,4 +1,4 @@
-EXCLUDES="*.md install*.sh
+EXCLUDES="*.md install*.sh update.sh
     environment.yml requirements.txt
     tags tags.lock
     usr etc"

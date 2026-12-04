@@ -1,8 +1,7 @@
 # dotfiles
 
-Setup Windows Subsystem for Linux to use the Windows vimfiles,
-git and dircolors-solarized.
-Complete the Windows setup first per instructions at [jfishe / vimfiles].
+Complete the Windows setup first per instructions at [jfishe / vimfiles] and
+[jfishe / dotfiles-chezmoi].
 
 - Shared with Windows:
   - .userprofile -> `$USERPROFILE`
@@ -27,7 +26,7 @@ In Windows, set the user environment variable `WSLENV`,
 for use by [install.sh].
 
 ```bash
-WSLENV='WT_SESSION:USERPROFILE/p:APPDATA/p:LOCALAPPDATA/p:TMP/p:WT_PROFILE_ID'
+WSLENV='WT_SESSION:WT_PROFILE_ID:USERPROFILE/p:APPDATA/p:LOCALAPPDATA/p'
 ```
 
 See [Share environment variables between Windows and WSL]
@@ -39,7 +38,53 @@ Download and execute [install.sh].
 ./install.sh
 ```
 
-The following sections explain the steps in [install.sh].
+[install.sh] sources `install-lib.sh`, which holds the helpers it shares with
+[update.sh]. Downloaded alone, [install.sh] clones this repository first.
+It installs with the same release cool down as [update.sh].
+
+## Updating
+
+[update.sh] updates everything [install.sh] installed, skipping releases
+younger than 7 days: most malicious or broken releases are yanked within days.
+
+```bash
+./update.sh                  # progress headers only
+DEBUG=1 ./update.sh          # also trace every command (xtrace)
+COOLDOWN_DAYS=0 ./update.sh  # newest releases, e.g., for an urgent fix
+```
+
+| Source                         | Cool down                                                       |
+| ------------------------------ | --------------------------------------------------------------- |
+| apt                            | None: Ubuntu vets updates                                       |
+| uv, pixi, rustup (self-update) | None                                                            |
+| uv tools, `~/.vim` venv        | `exclude-newer` in `config/uv/uv.toml`                          |
+| pixi global packages           | `exclude-newer = "7d"` in the global manifest                   |
+| Go: fzf-bibtex                 | Newest commit at least 7 days old (no release tags)             |
+| Nim: taskopen                  | Newest release tag at least 7 days old                          |
+| cargo: tinty                   | Newest release tag at least 7 days old, built with `--locked`   |
+| oh-my-zsh, git submodules      | Newest commit at least 7 days old; `jfishe/` repos take the tip |
+
+- taskopen is rebuilt only when the chosen tag changes. The built tag is
+  recorded in `~/.local/state/dotfiles/taskopen.rev`.
+
+- New submodule commits are left uncommitted for review.
+
+- `COOLDOWN_DAYS=0` does not stick: the pixi manifest goes back to 7 days.
+
+- Narrower overrides for one package:
+
+  ```bash
+  uv tool upgrade ruff --exclude-newer-package ruff=2026-12-04
+  pixi global exclude-newer exempt <package>
+  ```
+
+- Other `cargo install` crates (e.g. typst, uv-migrator) are not updated.
+
+WSL has no reliable cron. Instead, `zlogin` prints
+`dotfiles: run ~/.dotfiles/update.sh` at login when
+`~/.local/state/dotfiles/last-update` is missing or older than 30 days.
+
+The sections below explain the steps in [install.sh].
 
 ## Setup dotfiles
 
@@ -53,7 +98,7 @@ instructions for rcm. The man page is available at
 ```bash
 git clone https://github.com/jfishe/dotfiles.git ~/.dotfiles
 pushd ~/.dotfiles
-git submodule update --init --recursive --remote
+git submodule update --init --recursive # pinned commits
 env RCRC=~/.dotfiles/rcrc lsrc # to list dotfiles that would be changed
 env RCRC=~/.dotfiles/rcrc rcup # to copy/link dotfiles as specified in rcrc
 ```
@@ -61,7 +106,11 @@ env RCRC=~/.dotfiles/rcrc rcup # to copy/link dotfiles as specified in rcrc
 `env RCRC=~/.dotfiles/rcrc` is not needed after `rcup` above because it will be
 linked to `~/.rcrc`.
 
-### SSL Error
+[install.sh] and [update.sh] then move each submodule forward to the newest
+commit past the cool down (see [Updating](#updating)), instead of the tip
+that `--remote` takes.
+
+## SSL Error
 
 - [github: server certificate verification failed]
   - `server certificate verification failed. CAfile: none CRLfile: none`
@@ -78,7 +127,7 @@ cat github-com.pem | sudo tee -a /etc/ssl/certs/ca-certificates.crt
 cat github-com.pem | tee -a /mingw64/ssl/certs/ca-bundle.crt
 ```
 
-### User Bash Completion
+## User Bash Completion
 
 Put bash completion files in `~/.bash_completion.d`, which is linked to
 `~/.dotfiles`. `/usr/share/bash_completion/bash_completion` sources
@@ -86,7 +135,7 @@ Put bash completion files in `~/.bash_completion.d`, which is linked to
 
 Refer to [Oh My Zsh Custom] for `zsh` completions.
 
-### Setup gitconfig
+## Setup gitconfig
 
 To eliminate entering user and password with every push, create a
 `~/.gitconfig` with path to `git-credential-wincred.exe`, for example:
@@ -107,11 +156,6 @@ ln -s $USERPROFILE/ ~/userprofile
 ~/.gitattributes_global -> userprofile/.gitattributes_global
 ~/.gitmessage.txt -> userprofile/.gitmessage.txt
 ```
-
-## Color Scheme
-
-[`dircolors-solarized`] is included as a `git submodule` in
-`~/.dotfiles/.dircolors-solarized/`, which `~/.dircolors` links to.
 
 ## Claude Code Configuration
 
@@ -147,13 +191,12 @@ Update the hooks, skipping releases younger than a week:
 prek autoupdate --cooldown-days 7 --freeze
 ```
 
-The cool down matches uv's `exclude-newer` (see below). Then set
+The cool down matches [Updating](#updating). Then set
 `@biomejs/biome@<version>` in `additional_dependencies` to the new
-biome rev by hand.
+`biome` rev by hand.
 
 Excluded: the submodules, the generated `claude/themes/tinty.json`, the
-Windows binaries in `local/bin`, and, from shellcheck only,
-`install1.sh` until its findings are fixed.
+Windows binaries in `local/bin`.
 
 The tinty item `tinted-claude-code` is pinned with `revision =` in
 `config/tinted-theming/tinty/config.toml`, because its hook runs the
@@ -170,10 +213,11 @@ uv sync
 
 [Python Developer Tooling Handbook] recommends letting updates cool
 for a week by setting `$XDG_CONFIG_HOME/uv/uv.toml`.
+[update.sh] runs `uv sync --upgrade` here.
 
-## Running gvim with X11
+## Running GUI Vim with X11
 
-To install gvim with clipboard support,
+To install `gvim` with clipboard support,
 use `WLS2` with Wayland `WSLg` or
 run an X11 server, e.g., X410, and
 install `vim-gtk3`.
@@ -277,8 +321,7 @@ fc-cache -vf ~/.local/share/fonts
 
 Otherwise, install the fonts in Windows and share with WSL. Copy
 [`etc/fonts/local.conf`] to `/etc/fonts/local.conf`.
-[Sharing Windows fonts with WSL] provides details. You may need to install
-[`wslu`] for `wslview`.
+[Sharing Windows fonts with WSL] provides details.
 
 ```{.bash contenteditable="true" spellcheck="false" caption="bash"}
 # To download only the CaskaydiaCove fonts, shallow clone Nerd Fonts.
@@ -317,6 +360,8 @@ $XDG_CONFIG_HOME/taskopen/taskopenrc -> vimwiki/.taskopenrc
 [github: server certificate verification failed]: https://stackoverflow.com/questions/35821245/github-server-certificate-verification-failed
 [how to fix ssl certificate problem unable to get local issuer certificate git error]: https://komodor.com/learn/how-to-fix-ssl-certificate-problem-unable-to-get-local-issuer-certificate-git-error/
 [install.sh]: install.sh
+[update.sh]: update.sh
+[jfishe / dotfiles-chezmoi]: https://github.com/jfishe/dotfiles-chezmoi
 [jfishe / vimfiles]: https://github.com/jfishe/vimfiles
 [microsoft cascadia code powerline font]: https://github.com/microsoft/cascadia-code/releases
 [nerd fonts]: https://github.com/buzzkillhardball/nerdfonts
@@ -330,8 +375,6 @@ $XDG_CONFIG_HOME/taskopen/taskopenrc -> vimwiki/.taskopenrc
 [using x410 with wsl2]: https://x410.dev/cookbook/wsl/using-x410-with-wsl2
 [windows terminal shell integration]: https://learn.microsoft.com/en-us/windows/terminal/tutorials/shell-integration
 [x410 known issues and workarounds]: https://x410.dev/cookbook/x410-known-issues-and-workarounds/
-[`dircolors-solarized`]: https://github.com/seebi/dircolors-solarized.git
 [`etc/fonts/local.conf`]: etc/fonts/local.conf
-[`wslu`]: https://wslutiliti.es/wslu/install.html
 [prek]: https://prek.j178.dev
 [python developer tooling handbook]: https://pydevtools.com/handbook/how-to/how-to-protect-against-python-supply-chain-attacks-with-uv/

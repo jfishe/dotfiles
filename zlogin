@@ -18,3 +18,13 @@ if [[ -n "$ZSH_VERSION" && -n "$WT_SESSION" ]] && (( $+functions[__wt_osc9_9] ))
   preexec_functions+=(__wt_preexec)
   PROMPT=$'%{\e]133;A\e\\%}'"$PROMPT"$'%{\e]133;B\e\\%}'
 fi
+
+# Remind to run update.sh monthly (WSL has no reliable cron). The stamp is
+# touched by ~/.dotfiles/update.sh; (Nm+30) = modified more than 30 days ago.
+() {
+  local stamp=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/last-update
+  local -a old=($stamp(Nm+30))
+  if [[ ! -e $stamp ]] || (( $#old )); then
+    print -P '%F{yellow}dotfiles: run ~/.dotfiles/update.sh%f'
+  fi
+}
