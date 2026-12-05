@@ -33,6 +33,8 @@ fi
 step "Updating ~/.dotfiles and submodules"
 git -C "$HOME/.dotfiles" pull
 update_submodules "$HOME/.dotfiles"
+# Pin vim-plug plugins and plug.vim (update_submodules covered vim's submodules).
+COOLDOWN_DAYS="$COOLDOWN_DAYS" "$HOME/.dotfiles/config/vim/update.sh" plug
 rc rcup -v # link files added upstream
 
 step "Updating oh-my-zsh"

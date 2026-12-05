@@ -1,3 +1,8 @@
+# prek global config (symlinked to ~/.config/prek); hide it from prek's
+# workspace discovery, which would otherwise parse it as a project config.
+# Already tracked, so git keeps tracking it.
+/config/prek/prek.toml
+
 .vim/
 # fc-cache font files
 .uuid

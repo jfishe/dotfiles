@@ -63,6 +63,7 @@ COOLDOWN_DAYS=0 ./update.sh  # newest releases, e.g., for an urgent fix
 | Nim: taskopen                  | Newest release tag at least 7 days old                          |
 | cargo: tinty                   | Newest release tag at least 7 days old, built with `--locked`   |
 | oh-my-zsh, git submodules      | Newest commit at least 7 days old; `jfishe/` repos take the tip |
+| vim-plug plugins, `plug.vim`   | Same, pinned in `config/vim/vimfiles/plug-lock.vim`             |
 
 - taskopen is rebuilt only when the chosen tag changes. The built tag is
   recorded in `~/.local/state/dotfiles/taskopen.rev`.
