@@ -95,10 +95,12 @@ hash tex || sudo apt install texlive-latex-extra \
 # Used by fzf-vim
 # https://github.com/junegunn/fzf
 # https://github.com/sharkdp/bat
+# https://github.com/sharkdp/fd
 # https://github.com/dandavison/delta
 # https://github.com/BurntSushi/ripgrep
 # https://ctags.io/
 hash batcat || sudo apt install bat
+hash fdfind || sudo apt install fd-find
 
 step "Checking ssh-agent relay"
 # Used to access Windows OpenSSH's ssh-agent.
@@ -258,7 +260,6 @@ step "Installing pixi global packages"
 pixi_packages=(
   "direnv"
   "eza"
-  "fd-find"
   "fzf"
   "git-delta"
   "go-shfmt"
