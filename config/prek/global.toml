@@ -1,0 +1,8 @@
+# prek global config. Named global.toml in ~/.dotfiles so prek's workspace
+# discovery (which matches prek.toml) skips it; install.sh links it to
+# ~/.config/prek/prek.toml (excluded from rcm in rcrc).
+[update]
+cooldown_days = 7
+freeze = true
+# include_tags = "v*"
+# exclude_tags = ["*-{alpha,beta,rc}*"]

@@ -1,7 +1,8 @@
 EXCLUDES="*.md install*.sh update.sh
     environment.yml requirements.txt
     tags tags.lock
-    usr etc"
+    usr etc
+    config/prek/global.toml"
 SYMLINK_DIRS="bash_completion.d
   conda-zsh-completion
   ctags

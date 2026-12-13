@@ -180,6 +180,10 @@ fi
 step "Linking dotfiles (rcup)"
 rc rcup -v # to copy/link dotfiles as specified in rcrc
 rc rcup -v # to link dotfiles symlinked to dotfiles
+# prek global config: renamed in ~/.dotfiles so prek's workspace discovery
+# doesn't parse it as a project config; excluded from rcm in rcrc.
+mkdir -p "$HOME/.config/prek"
+ln -sfn "$HOME/.dotfiles/config/prek/global.toml" "$HOME/.config/prek/prek.toml"
 
 step "Configuring git credential helper"
 # Git for Windows may be installed globally or locally.
