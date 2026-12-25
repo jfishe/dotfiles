@@ -186,6 +186,10 @@ rc rcup -v # to link dotfiles symlinked to dotfiles
 # doesn't parse it as a project config; excluded from rcm in rcrc.
 mkdir -p "$HOME/.config/prek"
 ln -sfn "$HOME/.dotfiles/config/prek/global.toml" "$HOME/.config/prek/prek.toml"
+# rcrc excludes *.md, and rcm cannot include a single path. rcup links
+# claude/rules as a directory.
+mkdir -p "$HOME/.claude"
+ln -sfn "$HOME/.dotfiles/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
 
 step "Configuring git credential helper"
 # Git for Windows may be installed globally or locally.
@@ -241,17 +245,35 @@ fi
 # fc-cache -vf "$HOME/.local/share/fonts"
 
 step "Installing uv tools"
-# uv tool install 'ini2toml[full]'
-# uv tool install 'pyscaffold[all]' --with pyscaffoldext-pre-commit-ruff
-# uv tool install dvc
-# uv tool install ghp-import
-# uv tool install jupyter-book
-# uv tool install mypy
+tools=(
+    "codespell"
+    "cookiecutter --with jupyter-book"
+    "doq" # Used by vim-pydocstring.
+    "dvc"
+    "ghp-import" # Used by Vimwiki prek local hooks.
+    "gitlint-core --with gitlint"
+    "jupyter-book"
+    "mdformat mdformat-myst --with=mdformat-pyproject --with=mdformat-ruff --with=mdformat-shfmt --with=mdformat-simple-breaks --with=mdformat-wikilink"
+    "panvimwiki"
+    "prek"
+    "ruff"
+    "rumdl"
+    "tox --with tox-uv"
+    "vimwiki-cli"
+)
+
+for tool in "${tools[@]}"; do
+    read -r -a args <<< "$tool"
+    uv tool install "${args[@]}"
+done
+uv tool install ghp-import
 uv tool install prek
-# uv tool install rich-cli
 uv tool install ruff
 uv tool install tox --with tox-uv # use uv to install
 uv tool install vimwiki-cli
+uv tool install codespell
+uv tool install doq
+uv tool install cookiecutter --with jupyter-book
 
 step "Installing pixi global packages"
 # pixi global installation
