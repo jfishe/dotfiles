@@ -4,6 +4,7 @@ EXCLUDES="*.md install*.sh update.sh
     usr etc
     config/prek/global.toml"
 SYMLINK_DIRS="bash_completion.d
+  claude/rules
   conda-zsh-completion
   ctags
   fonts

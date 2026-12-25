@@ -160,10 +160,19 @@ ln -s $USERPROFILE/ ~/userprofile
 
 ## Claude Code Configuration
 
-- `claude/CLAUDE.md` is auto-generated from
-  [Python Developer Tooling Handbook] template.
-- Fetch the current upstream template
-  `curl https://pydevtools.com/configs/CLAUDE.md`
+- `claude/CLAUDE.md` loads in every session, so keep it short.
+
+- `claude/rules/*.md` load only when Claude reads or edits a file matching the
+  `paths:` in their front matter. List new rules in `claude/CLAUDE.md`.
+
+- `claude/rules/python.md` is the [Python Developer Tooling Handbook] template
+  plus front matter and local edits. Compare it with upstream, then merge by
+  hand:
+
+  ```bash
+  curl -s https://pydevtools.com/configs/CLAUDE.md |
+    diff -B <(sed '1,/^---$/d' claude/rules/python.md) -
+  ```
 
 ## Linting
 

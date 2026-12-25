@@ -43,6 +43,8 @@ repos:
     rev: 32d5a0d7e11fdd020784e4cd64ed53d3cfe81e72 # frozen: v2.6.8
     hooks:
       - id: biome-check
+        # rumdl owns Markdown; Biome mangles YAML front matter.
+        exclude: \.md$
         additional_dependencies: ["@biomejs/biome@2.6.8"]
 
   - repo: https://github.com/ComPWA/taplo-pre-commit
