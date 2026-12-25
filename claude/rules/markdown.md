@@ -10,8 +10,10 @@ paths:
   attributes, citations, MyST directives and wikilinks.
 - Keep the existing line wrapping; do not reflow paragraphs you are not changing.
 
-## Zettelkasten (`~/zk`)
+## Zettelkasten
 
+- Location: `~/zk` in WSL, `$env:OneDrive/Documents/zk` in Windows. Do not use
+  `~/Documents` in Windows; it is not reliable.
 - Pandoc Markdown. The file name is the note's `YYYYMMDD-HHMM` id.
 - New notes keep the front matter from `templates/note.tpl`; headings start at
   `##`.

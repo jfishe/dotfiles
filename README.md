@@ -174,6 +174,17 @@ ln -s $USERPROFILE/ ~/userprofile
     diff -B <(sed '1,/^---$/d' claude/rules/python.md) -
   ```
 
+- Windows gets copies of `CLAUDE.md` and `rules/` through
+  [jfishe / dotfiles-chezmoi]. Edit them here, then copy from WSL:
+
+  ```bash
+  src="$USERPROFILE/.local/share/chezmoi/dot_claude"
+  mkdir -p "$src/rules"
+  cp claude/CLAUDE.md "$src/" && cp claude/rules/*.md "$src/rules/"
+  ```
+
+  Then run `chezmoi diff` and `chezmoi apply` in PowerShell.
+
 ## Linting
 
 [prek] runs the hooks in `.pre-commit-config.yaml` on every commit.
